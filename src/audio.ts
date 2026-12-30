@@ -1,6 +1,7 @@
 import type * as THREE from 'three'
 import { clamp, smooth } from './sim/math.ts'
 import { sim } from './sim/sim.ts'
+import { stage } from './scene/stage.ts'
 import { useStore } from './store.ts'
 
 /**
@@ -10,7 +11,7 @@ import { useStore } from './store.ts'
 type Voice = { gain: GainNode; filter: BiquadFilterNode }
 type Rig = {
   ctx: AudioContext; master: GainNode; pan: StereoPannerNode; noise: AudioBuffer
-  rumble: Voice; roar: Voice; hiss: Voice; burner: Voice; wind: Voice; roll: Voice; ambient: Voice
+  rumble: Voice; roar: Voice; hiss: Voice; burner: Voice; wind: Voice; roll: Voice; ambient: Voice; tuner: Voice
   whine: { osc: OscillatorNode[]; gain: GainNode }
 }
 let rig: Rig | null = null
@@ -60,7 +61,7 @@ const create = (): Rig => {
   return {
     ctx, master, pan, noise,
     rumble: voice('lowpass', 90, 0.9, pan, 0.5), roar: voice('bandpass', 420, 0.5, pan, 0.9), hiss: voice('highpass', 3200, 0.4, pan),
-    burner: voice('lowpass', 260, 1.6, pan, 0.36), wind: voice('bandpass', 700, 0.7, master), roll: voice('lowpass', 180, 1.2, master, 0.45), ambient: voice('bandpass', 360, 0.6, master, 0.7),
+    burner: voice('lowpass', 260, 1.6, pan, 0.36), wind: voice('bandpass', 700, 0.7, master), roll: voice('lowpass', 180, 1.2, master, 0.45), ambient: voice('bandpass', 360, 0.6, master, 0.7), tuner: voice('bandpass', 2100, 0.8, master),
     whine: { osc, gain: whineGain },
   }
 }
@@ -159,6 +160,7 @@ export const updateAudio = (camera: THREE.Camera, live: boolean) => {
   set(rig.wind.filter.frequency, 380 + fast * 1500)
   set(rig.roll.gain.gain, s.grounded ? 0.34 * smooth(1, 70, s.speed) * (1 + 0.5 * s.brake) : 0, 0.05)
   set(rig.roll.filter.frequency, 90 + s.speed * 3)
+  set(rig.tuner.gain.gain, stage.static * 0.07, 0.04)
   const low = 1 - smooth(20, 260, s.y - s.site.elev)
   set(rig.ambient.gain.gain, low * (0.035 + 0.02 * Math.sin(s.time * 0.4)))
 }

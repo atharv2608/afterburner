@@ -51,6 +51,8 @@ export const createSim = () => ({
   crash: null as { reason: string; approach: boolean } | null,
   returning: false,
   stopped: false,
+  /** Engines run up on the stand, brakes on, for a demonstration. */
+  runup: false,
   /** Increments whenever the jet jumps in time, so the camera knows to cut. */
   cut: 0,
   listeners: new Set<(e: SimEvent) => void>(),
@@ -215,7 +217,8 @@ const substep = (s: Sim, dt: number) => {
       followRoute(s, dt)
       break
     case 'DESTINATION_CONTENT':
-      spool = 0.2
+      spool = s.runup ? 1 : 0.2
+      burner = s.runup ? 0.85 : 0
       s.brake = 1
       break
   }

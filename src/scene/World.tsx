@@ -6,6 +6,7 @@ import { prepareAudio } from '../audio.ts'
 import { ready, sim } from '../sim/sim.ts'
 import { TIERS, useStore } from '../store.ts'
 import { Clouds } from './Clouds.tsx'
+import { Crew } from './Crew.tsx'
 import { Effects } from './Effects.tsx'
 import { RacingLine, SkySigns } from './Guide.tsx'
 import { Jet } from './Jet.tsx'
@@ -86,6 +87,7 @@ export const World = () => {
       <Terrain low={low} />
       <Scatter low={low} />
       <Structures />
+      <Crew />
       <Jet />
       <Clouds low={low} />
       <Particles />

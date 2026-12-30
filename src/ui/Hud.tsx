@@ -9,21 +9,11 @@ import { clamp, wrap } from '../sim/math.ts'
 import { altitude, type Cue, cues, input, isManual, isMoving, linePoint, remaining, ROTATE, sim } from '../sim/sim.ts'
 import { firstTier, TOUCH, useStore } from '../store.ts'
 import { Credits } from './Dossier.tsx'
+import { Exhibit, EXHIBITS } from './Exhibit.tsx'
+import { useFrameLoop } from './Sections.tsx'
 
 const set = useStore.setState
 const km = (m: number) => `${(m / 1000).toFixed(1)} km`
-
-/** Runs every frame without re-rendering React; used for anything that tracks the jet. */
-const useFrameLoop = (fn: () => void) => {
-  const ref = useRef(fn)
-  ref.current = fn
-  useEffect(() => {
-    let id = 0
-    const tick = () => { ref.current(); id = requestAnimationFrame(tick) }
-    id = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(id)
-  }, [])
-}
 
 const TopBar = () => {
   const dossier = useStore((s) => s.dossier)
@@ -332,7 +322,8 @@ export const Hud = () => {
       <Pad />
       {!dossier && (phase === 'RUNWAY_IDLE' || phase === 'ENGINE_STARTING') && <Preflight />}
       {!dossier && <Flight />}
-      {parked && !dossier && (
+      {parked && !dossier && EXHIBITS[sim.site.id] && <Exhibit key={sim.site.id} />}
+      {parked && !dossier && !EXHIBITS[sim.site.id] && (
         <div className="prompt">
           <button className="btn primary" onClick={takeOff}>{!TOUCH && <kbd>Space</kbd>} Take off</button>
           <button className="btn" onClick={() => openSection(sim.site.id as SectionId)}>{!TOUCH && <kbd>E</kbd>} Read {sim.site.section}</button>

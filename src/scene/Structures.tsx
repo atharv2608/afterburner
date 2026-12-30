@@ -30,7 +30,7 @@ const mast = (k: Kit, x: number, z: number, h = 22) => {
   for (const o of [-1.3, 0, 1.3]) k.box('dark', 0.9, 0.7, 0.5, x + o, h + 0.2, z).box('warm', 0.7, 0.5, 0.06, x + o, h + 0.3, z - 0.29)
 }
 
-const truck = (k: Kit, x: number, z: number, ry: number, mat: 'white' | 'yellow' = 'white') => {
+export const truck = (k: Kit, x: number, z: number, ry: number, mat: 'white' | 'yellow' = 'white') => {
   const at = (dx: number, dz: number) => [x + dx * Math.cos(ry) + dz * Math.sin(ry), z - dx * Math.sin(ry) + dz * Math.cos(ry)] as const
   const b = (m: Parameters<Kit['box']>[0], w: number, h: number, d: number, dx: number, y: number, dz: number) => { const [a, c] = at(dx, dz); k.box(m, w, h, d, a, y, c, ry) }
   b(mat, 2.3, 1.7, 2, 0, 0.6, -2.7)

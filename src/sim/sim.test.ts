@@ -195,6 +195,24 @@ test('skipping takeoff and landing ends in a valid state', () => {
   assert.equal(s.site.id, 'contact')
 })
 
+test('running up the engines on the stand never moves the parked jet, and it can still leave', () => {
+  const s = started()
+  s.phase = 'FLIGHT'
+  flyTo(s, 'projects')
+  skip(s)
+  park(s)
+  run(s, 60, () => s.phase === 'DESTINATION_CONTENT')
+  assert.equal(s.phase, 'DESTINATION_CONTENT')
+  const { x, z } = s
+  s.runup = true
+  run(s, 5)
+  assert.ok(s.burner > 0.5, 'burner lights')
+  assert.ok(Math.hypot(s.x - x, s.z - z) < 0.01, 'brakes hold')
+  s.runup = false
+  depart(s)
+  assert.equal(s.phase, 'ENGINE_RUNNING')
+})
+
 test('dubins paths reach their goal', () => {
   for (let i = 0; i < 300; i++) {
     const r = (n: number) => (Math.random() - 0.5) * n

@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { clamp, damp, smooth } from '../sim/math.ts'
 import { input, isManual, isMoving, sim } from '../sim/sim.ts'
 import { useStore } from '../store.ts'
+import { anchors, type PartGroup, stage } from './stage.ts'
 import { canvasTexture, JET_URL, NOISE_GLSL, softTexture } from './assets.ts'
 
 /** Hinge points in jet space (metres; nose toward -z, wheels at y = 0). */
@@ -33,6 +34,19 @@ const PIVOTS: Record<string, [number, number, number]> = {
   wheelR: [1.688, 0.421, 1.2]
 
 }
+/** Which way each part comes off, in metres. The landing gear stays on the ground while the airframe rises. */
+const RISE = 2.4
+const OFF: Record<string, [PartGroup, number, number, number]> = {
+  canopy: ['canopy', 0, 2.3, -0.5], hudglass: ['hud', 0, 1.3, -1.5],
+  aileronL: ['controls', -1.7, 0, 1.5], aileronR: ['controls', 1.7, 0, 1.5], flapL: ['controls', -0.6, 0, 1.9], flapR: ['controls', 0.6, 0, 1.9],
+  stabL: ['controls', -2.4, 0, 1.3], stabR: ['controls', 2.4, 0, 1.3],
+  rudderL: ['tail', -0.9, 1.2, 1.3], rudderR: ['tail', 0.9, 1.2, 1.3],
+  nozTL: ['engines', -0.45, 0.4, 2.7], nozTR: ['engines', 0.45, 0.4, 2.7], nozBL: ['engines', -0.45, -0.4, 2.7], nozBR: ['engines', 0.45, -0.4, 2.7],
+  gearN: ['gear', 0, -RISE, 0], gearL: ['gear', 0, -RISE, 0], gearR: ['gear', 0, -RISE, 0],
+  doorAL: ['gear', -0.5, -RISE / 2, 0], doorAR: ['gear', 0.5, -RISE / 2, 0], doorNL: ['gear', -0.4, -RISE / 2, 0], doorNR: ['gear', 0.4, -RISE / 2, 0],
+}
+/** The part a group's label points at. */
+const LABEL: Record<PartGroup, string> = { body: 'body', canopy: 'canopy', hud: 'hudglass', controls: 'stabR', tail: 'rudderR', engines: 'nozTR', gear: 'gearN' }
 const NOZZLES = [-0.697, 0.697]
 const SPAN = 19.2 // metres covered by one livery texture
 
@@ -185,6 +199,7 @@ const useJet = () => {
       g.position.set(...pivot)
       g.add(m)
     })
+    for (const [group, name] of Object.entries(LABEL)) anchors[group as PartGroup] = parts[name].children[0]
     return { parts, heat, hud, plain }
   }, [nodes])
 }
@@ -282,6 +297,7 @@ export const Jet = () => {
   }), [])
 
   const surf = useRef({ pitch: 0, roll: 0, vec: 0 }).current
+  const apart = useRef({ ...stage.apart }).current
 
   useFrame((_, dt) => {
     const s = sim, t = s.time
@@ -291,9 +307,17 @@ export const Jet = () => {
     r.scale.setScalar(s.phase === 'CRASHED' ? 0.0001 : 1) // hiding it would also remove its lights and recompile every shader
     r.rotation.set(s.pitch, -s.hdg, -s.bank, 'YXZ')
 
+    // Exhibits pull the parked jet apart; it is always whole again before it moves
+    for (const k of Object.keys(apart) as PartGroup[]) apart[k] = damp(apart[k], s.phase === 'DESTINATION_CONTENT' ? stage.apart[k] : 0, 3.2, dt)
+    for (const [name, [group, x, y, z]] of Object.entries(OFF)) {
+      const a = apart[group], p = PIVOTS[name] ?? [0, 0, 0]
+      parts[name].position.set(p[0] + x * a, p[1] + y * a, p[2] + z * a)
+    }
+    const rise = RISE * apart.gear
+
     // Weight transfer: the nose dips under brakes and squats back under power
     const dive = s.grounded ? clamp(s.accel * 0.0006, -0.012, 0.012) - (s.phase === 'ENGINE_RUNNING' ? 0.007 * smooth(0, 1, s.t) : 0) : 0
-    chassis.current.position.y = -s.squat + Math.sin(t * 91) * shake + Math.sin(t * 57) * shake * 0.6
+    chassis.current.position.y = rise - s.squat + Math.sin(t * 91) * shake + Math.sin(t * 57) * shake * 0.6
     chassis.current.rotation.set(dive + Math.sin(t * 73) * shake * 0.12, 0, Math.sin(t * 67) * shake * 0.2)
 
     // Gear retraction: main legs fold inboard, nose leg folds forward, doors follow
@@ -307,7 +331,7 @@ export const Jet = () => {
       o.rotation.copy(parts[leg].rotation)
       o.children.forEach((c) => (c.rotation.x = -s.wheelSpin))
       o.visible = parts[leg].visible = s.gear > 0.1
-      if (s.grounded) o.position.y += s.squat
+      o.position.y += rise + (s.grounded ? s.squat : 0)
     }
     parts.doorAL.rotation.z = (1 - door) * 1.45
     parts.doorAR.rotation.z = -(1 - door) * 1.45

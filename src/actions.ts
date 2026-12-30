@@ -87,10 +87,13 @@ sim.listeners.add((e) => {
   if (e === 'touchdown' && sim.phase === 'FLIGHT') say('Touchdown. On the brakes.', 3)
   if (e === 'stopped') fade(() => park(sim))
   if (e === 'crash') set({ radar: false, radio: null })
-  if (e === 'arrived' && sim.site.id !== 'base') setTimeout(() => sim.phase === 'DESTINATION_CONTENT' && set({ dossier: sim.site.id as SectionId }), 700)
+  if (e === 'arrived' && sim.site.id !== 'base') !HANDS_ON.has(sim.site.id) && setTimeout(() => sim.phase === 'DESTINATION_CONTENT' && set({ dossier: sim.site.id as SectionId }), 700)
   if (e === 'arrived' && sim.site.id === 'base') say(siteById('base').radio)
   if (e === 'phase' && sim.phase === 'FLIGHT') set({ dossier: null })
 })
+
+/** Places with something to try on arrival; reading there is one key away. */
+const HANDS_ON = new Set<SiteId>(['skills', 'experience', 'projects', 'contact'])
 
 const keys = new Set<string>()
 const readKeys = () => {

@@ -6,6 +6,7 @@ import { clamp, damp, lerp, RAD, smooth, wrap } from '../sim/math.ts'
 import { isMoving, sim, step } from '../sim/sim.ts'
 import { floorAt } from '../sim/world.ts'
 import { useStore } from '../store.ts'
+import { stage, type View } from './stage.ts'
 import { updateAudio } from '../audio.ts'
 
 /** The live camera, for HUD elements that track things in the world. */
@@ -15,7 +16,7 @@ export const view: { camera: THREE.PerspectiveCamera | null } = { camera: null }
 export const look = { az: 0, el: 0, active: false, px: 0, py: 0 }
 
 /** A shot is a position on a sphere around the jet, so blending between any two can never cut through it. */
-type Shot = { az: number; el: number; dist: number; lift: number; shift: number; fov: number }
+type Shot = View
 
 const HERO: Shot = { az: 149, el: 3, dist: 23.5, lift: 2.3, shift: -1.4, fov: 38 }
 const CHASE: Shot = { az: 0, el: 9, dist: 25, lift: 5, shift: 0, fov: 52 }
@@ -40,6 +41,7 @@ const shotFor = (aspect: number): [Shot, number] => {
         ? [{ az: 76, el: 2, dist: 25 * wide ** 0.5, lift: 2.2, shift: 0, fov: 46 }, 0.8]
         : [{ az: 58, el: 2.5, dist: 25 * wide ** 0.5, lift: 2, shift: 0, fov: 46 }, 0.75]
     case 'DESTINATION_CONTENT':
+      if (stage.view) return [{ ...stage.view, dist: stage.view.dist * (innerWidth > 760 ? Math.max(1, (1440 / innerWidth) ** 0.7) : wide ** 0.6) }, 2.2]
       return [{ az: 97, el: 1.5, dist: 38 * wide ** 0.6, lift: s.site.id === 'achievements' ? 21 : 9, shift: aspect > 1.1 ? 3 : 0, fov: s.site.id === 'achievements' ? 62 : 52 }, 0.9]
     default:
       return [{ ...CHASE, dist: (CHASE.dist + 5 * s.burner) * wide ** 0.65, fov: CHASE.fov + 9 * s.burner }, 2.2]
@@ -49,7 +51,7 @@ const shotFor = (aspect: number): [Shot, number] => {
 export const Rig = () => {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const cur = useRef<Shot & { hdg: number; climb: number; cut: number; bank: number } | null>(null)
-  const slide = useRef(0)
+  const slide = useRef({ x: 0, y: 0, view: stage.view }).current
   const v = useRef({ target: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler() }).current
 
   useEffect(() => {
@@ -75,16 +77,25 @@ export const Rig = () => {
     c.climb = damp(c.climb, s.climb, 2.4, d)
     c.bank = damp(c.bank, s.bank, 2.6, d)
 
-    if (!look.active) {
+    // At an exhibit the view stays where it was dragged, until something new is brought into view
+    if (slide.view !== stage.view) {
+      slide.view = stage.view
+      c.az += look.az / RAD
+      c.el += look.el / RAD
+      look.az = look.el = 0
+    }
+    if (!look.active && !stage.view) {
       look.az = damp(look.az, 0, 2.4, d)
       look.el = damp(look.el, 0, 2.4, d)
     }
 
-    // Slide the picture out from under the reading panel instead of letting it cover the jet
-    const { width, height } = state.size
-    const panel = st.dossier && width > 760 ? Math.min(690, width * (width > 1100 ? 0.5 : 0.62)) / 2 : 0
-    slide.current = damp(slide.current, panel, 4, d)
-    if (slide.current > 0.5) camera.setViewOffset(width, height, slide.current, 0, width, height)
+    // Slide the picture out from under the panel instead of letting it cover the jet
+    const { width, height } = state.size, roomy = width > 760
+    const reading = st.dossier && roomy ? Math.min(690, width * (width > 1100 ? 0.5 : 0.62)) / 2 : 0
+    const exhibit = !st.dossier && !!stage.view
+    slide.x = damp(slide.x, exhibit && roomy ? -Math.min(210, width * 0.16) : reading, 4, d)
+    slide.y = damp(slide.y, exhibit && !roomy ? height * 0.2 : 0, 4, d)
+    if (Math.abs(slide.x) + Math.abs(slide.y) > 0.5) camera.setViewOffset(width, height, slide.x, slide.y, width, height)
     else if (camera.view?.enabled) camera.clearViewOffset()
 
     if (st.cockpit && isMoving(s.phase)) {
